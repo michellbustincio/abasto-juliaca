@@ -8,8 +8,7 @@ from transporte import (ErrorModelo, METODOS, validar, balancear, resolver, veri
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(AQUI, "static")
-PUERTO = int(os.environ.get("PORT", "8765"))
-
+PUERTO = int(os.environ.get("PORT", 10000))
 def _celdas(s):
     return sorted([int(i), int(j)] for i, j in s)
 
