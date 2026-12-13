@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abasto Juliaca · Optimizador de transporte</title>
+<style>
+:root{
+  --ink:#1c1238; --lake:#4b2a8a; --lake-2:#7a45d1; --mist:#ece8f6; --paper:#f3f1f9; --white:#ffffff;
+  --red:#e23d5a; --gold:#f7b733; --violet:#5b2d91; --ok:#1f9d6b; --warn:#b36a00; --line:#d9d3ea; --muted:#6a6385;
+  --cian:#1fb5c9; --verde:#2fa66b;
+  --radius:12px;
+  --font:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --font-display:"Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:var(--font);background:var(--paper);color:var(--ink);line-height:1.45}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+/* ---------- Cabecera: escena de mercado ---------- */
+.hero{position:relative;background:#1c1238;color:#fff;overflow:hidden}
+.escena{position:absolute;inset:0;width:100%;height:100%}
+.hero-in{position:relative;max-width:1240px;margin:0 auto;padding:34px 24px 120px}
+h1{font-family:var(--font-display);font-weight:700;font-size:clamp(42px,7.4vw,88px);line-height:.95;margin:0;letter-spacing:.5px;text-shadow:0 4px 0 rgba(28,18,56,.6)}
+.lema{margin:14px 0 0;color:#ffe7c4;font-size:clamp(16px,2vw,20px);max-width:540px;text-shadow:0 1px 10px rgba(28,18,56,.9)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chips span{background:rgba(28,18,56,.55);border:1px solid rgba(255,255,255,.35);padding:4px 13px;border-radius:99px;font-size:13.5px;backdrop-filter:blur(3px)}
+.toldo{display:block;width:100%;height:34px;position:relative;margin-top:-1px;background:var(--paper)}
+.camion{animation:ruta 17s linear infinite}
+@keyframes ruta{from{transform:translateX(-300px)}to{transform:translateX(1500px)}}
+@media(prefers-reduced-motion:reduce){.camion{animation:none;transform:translateX(120px)}.fluye{animation:none!important}}
+.fluye{animation:fluir 1.6s linear infinite}
+@keyframes fluir{to{stroke-dashoffset:-32}}
+.pt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:0}
+.mapa-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:linear-gradient(180deg,#fff,#f7f4fd)}
+.mapa-wrap svg{display:block;min-width:760px;width:100%;height:auto}
+.mapa-wrap text{font-family:var(--font)}
+
+main{max-width:1240px;margin:0 auto;padding:22px 24px 60px}
+.card{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;margin-bottom:20px}
+.card h2{font-family:var(--font-display);font-size:22px;margin:0 0 4px}
+.card .sub{margin:0 0 16px;color:var(--muted);font-size:14.5px}
+
+/* ---------- Configuración ---------- */
+.cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;align-items:end}
+.campo label{display:block;font-size:13.5px;font-weight:600;color:var(--lake);margin-bottom:6px}
+.stepper{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.stepper button{width:42px;border:0;background:var(--mist);font-size:20px;cursor:pointer;color:var(--lake)}
+.stepper button:hover{background:#d3e4e7}
+.stepper output{flex:1;text-align:center;padding:9px 0;font-weight:700;font-size:17px}
+select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
+.mdesc{font-size:12.5px;color:var(--muted);margin-top:6px;min-height:34px}
+.fila-btn{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}
+.btn{border:1px solid var(--lake);background:#fff;color:var(--lake);padding:10px 16px;border-radius:8px;cursor:pointer;font-weight:600;transition:background .15s,transform .05s}
+.btn:hover{background:var(--mist)}
+.btn:active{transform:translateY(1px)}
+.btn.primario{background:var(--red);border-color:var(--red);color:#fff;padding:12px 26px;font-size:17px;box-shadow:0 3px 0 #8f2036}
+.btn.primario:hover{background:#ee4d69}
+.btn.primario:disabled{opacity:.6;cursor:wait}
+.btn.suave{border-color:var(--line);color:var(--muted)}
+.sp{flex:1}
+
+/* ---------- Tabla de datos ---------- */
+.tabla-wrap{overflow:auto;border:1px solid var(--line);border-radius:8px}
+table.datos{border-collapse:separate;border-spacing:0;min-width:100%}
+table.datos th,table.datos td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0;background:#fff}
+table.datos th{background:var(--mist);position:sticky;top:0;z-index:1}
+table.datos tr:last-child td,table.datos tr:last-child th{border-bottom:0}
+table.datos th:last-child,table.datos td:last-child{border-right:0}
+table.datos input{width:100%;min-width:92px;border:0;padding:10px 10px;background:transparent;text-align:right;font-variant-numeric:tabular-nums}
+table.datos input.nombre{text-align:left;font-weight:600;min-width:190px;color:var(--lake)}
+table.datos thead th input.nombre{text-align:center;min-width:140px}
+table.datos input:focus{outline:2px solid var(--gold);outline-offset:-2px;background:#fffaf0}
+table.datos input.mal{background:#fde8ec;color:var(--red);outline:2px solid var(--red);outline-offset:-2px}
+table.datos .of{background:#eef6f2}
+table.datos .de{background:#fbf3e0}
+table.datos .rot{padding:10px;font-size:12.5px;font-weight:700;color:var(--muted);text-align:center;background:var(--mist)}
+.balance{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px;font-size:14.5px}
+.chip{padding:5px 12px;border-radius:99px;font-weight:600;font-size:13.5px}
+.chip.ok{background:#dcf1e8;color:var(--ok)}
+.chip.aviso{background:#fbebd0;color:var(--warn)}
+.chip.neutro{background:var(--mist);color:var(--lake)}
+.errores{display:none;margin-top:14px;padding:12px 16px;border-radius:8px;background:#fde8ec;border:1px solid #f3b9c4;color:#7e1329}
+.errores.ver{display:block}
+.errores ul{margin:6px 0 0;padding-left:20px}
+
+/* ---------- Resultados ---------- */
+#resultados{display:none}
+#resultados.ver{display:block}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid var(--line);margin:0 0 18px}
+.tab{border:0;background:transparent;padding:11px 16px;cursor:pointer;font-weight:600;color:var(--muted);border-bottom:4px solid transparent;margin-bottom:-2px}
+.tab:hover{color:var(--lake)}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
+.panel{display:none}
+.panel.ver{display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:22px}
+.kpi{background:linear-gradient(150deg,#2b1858,#1c1238);color:#fff;border-radius:var(--radius);padding:16px 18px;position:relative;overflow:hidden}
+.kpi.principal{background:linear-gradient(120deg,#e23d5a,#ff7a3c 70%,#f7b733);grid-column:span 2}
+@media(max-width:560px){.kpi.principal{grid-column:span 1}}
+.kpi .v{font-family:var(--font-display);font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi.principal .v{font-size:46px}
+.kpi .t{font-size:13.5px;color:#b8d2da;margin-top:4px}
+.kpi.principal .t{color:#ffd9df}
+.sec-t{font-family:var(--font-display);font-size:19px;margin:6px 0 10px}
+.rutas{display:grid;gap:7px}
+.ruta{display:grid;grid-template-columns:minmax(150px,1.1fr) 3fr 130px;gap:12px;align-items:center;font-size:14.5px}
+.ruta .barra{height:20px;background:var(--mist);border-radius:4px;overflow:hidden}
+.ruta .barra i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--red) 55%,var(--gold))}
+.ruta .num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.ruta small{color:var(--muted);font-weight:400;display:block}
+@media(max-width:700px){.ruta{grid-template-columns:1fr}.ruta .num{text-align:left}}
+.aviso-caja{padding:12px 16px;border-radius:8px;background:#fbf3e0;border:1px solid #efd9a6;margin:16px 0;font-size:14.5px}
+.paso-lista{margin:0 0 16px;padding-left:22px}
+.paso-lista li{margin-bottom:6px}
+.etq{display:inline-block;padding:1px 8px;border-radius:5px;background:var(--mist);font-size:12.5px;font-weight:600;color:var(--lake)}
+
+/* ---------- Matrices ---------- */
+.mx-wrap{overflow:auto;border:1px solid var(--line);border-radius:8px;margin:10px 0 16px}
+table.mx{border-collapse:collapse;min-width:100%;font-variant-numeric:tabular-nums}
+table.mx th,table.mx td{border:1px solid var(--line);text-align:center;padding:0}
+table.mx th{background:var(--mist);padding:9px 10px;font-size:13px;color:var(--lake);white-space:nowrap}
+table.mx th.fn{text-align:left}
+table.mx td.cel{position:relative;min-width:92px;height:58px;background:#fff}
+table.mx td.cel .k{position:absolute;top:3px;right:6px;font-size:11.5px;color:var(--muted)}
+table.mx td.cel .q{font-size:17px;font-weight:700}
+table.mx td.cel .q.cero{color:var(--muted);font-weight:500}
+table.mx td.cel .d{position:absolute;bottom:3px;left:6px;font-size:11.5px;font-weight:700}
+table.mx td.cel .d.neg{color:var(--red)}
+table.mx td.cel .d.cer{color:var(--warn)}
+table.mx td.cel .d.pos{color:var(--muted);font-weight:500}
+table.mx td.cel .sg{position:absolute;top:2px;left:5px;font-size:14px;font-weight:800;color:var(--violet)}
+table.mx td.cel.base{background:#eef6f2}
+table.mx td.cel.ent{outline:3px solid var(--red);outline-offset:-3px}
+table.mx td.cel.sal{outline:3px dashed var(--violet);outline-offset:-3px}
+table.mx td.tot{background:var(--mist);font-weight:700;padding:6px 10px}
+table.mx td.pot{background:#fbf3e0;font-weight:700;padding:6px 10px;color:var(--warn)}
+table.mx tr.ficticio th,table.mx th.ficticio{font-style:italic}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);margin-bottom:8px}
+.leyenda span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c,#fff);border:1px solid var(--line)}
+.nav-modi{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.nav-modi input[type=range]{flex:1;min-width:140px;accent-color:var(--red)}
+.explica{background:var(--mist);border-left:4px solid var(--lake);padding:12px 16px;border-radius:0 8px 8px 0;margin-bottom:10px;font-size:15px}
+.explica b{color:var(--ink)}
+
+/* ---------- Comparación ---------- */
+.cmp{display:grid;gap:14px}
+.cmp-fila{display:grid;grid-template-columns:150px 1fr 120px;gap:14px;align-items:center}
+.cmp-fila .barra{height:30px;background:var(--mist);border-radius:6px;position:relative;overflow:hidden}
+.cmp-fila .barra i{display:block;height:100%;background:var(--lake-2)}
+.cmp-fila.mejor .barra i{background:var(--ok)}
+.cmp-fila .barra span{position:absolute;left:10px;top:4px;font-size:14px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.cmp-fila .it{font-size:13.5px;color:var(--muted);text-align:right}
+@media(max-width:640px){.cmp-fila{grid-template-columns:1fr}.cmp-fila .it{text-align:left}}
+.verif{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.sello{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;font-size:44px;color:#fff;background:var(--ok)}
+.sello.mal{background:var(--red)}
+.sello.nd{background:var(--muted)}
+footer{max-width:1240px;margin:0 auto;padding:0 24px 40px;color:var(--muted);font-size:13px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@media print{header,.cfg-card,.fila-btn,.tabs,.nav-modi{display:none}.panel{display:block!important}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <svg class="escena" viewBox="0 0 1200 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1238"/><stop offset=".42" stop-color="#7a2a7a"/><stop offset=".72" stop-color="#e8553e"/><stop offset="1" stop-color="#f7b733"/></linearGradient>
+      <radialGradient id="brillo"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".9"/><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/></radialGradient>
+<g id="puesto">
+  <rect x="6" y="22" width="5" height="68" fill="#3b2160"/><rect x="98" y="22" width="5" height="68" fill="#3b2160"/>
+  <rect x="2" y="64" width="106" height="20" rx="2" fill="#7b4a2a"/>
+  <circle cx="18" cy="58" r="7" fill="#e8453c"/><circle cx="32" cy="58" r="7" fill="#e8453c"/><circle cx="25" cy="50" r="7" fill="#e8453c"/>
+  <ellipse cx="52" cy="58" rx="9" ry="6" fill="#c79a5c"/><ellipse cx="68" cy="58" rx="9" ry="6" fill="#b88747"/><ellipse cx="60" cy="51" rx="9" ry="6" fill="#c79a5c"/>
+  <circle cx="86" cy="58" r="6" fill="#b05ac0"/><circle cx="97" cy="58" r="6" fill="#b05ac0"/><circle cx="91" cy="51" r="6" fill="#c46fd1"/>
+  <g>
+    <polygon points="5,0 25,0 22,24 0,24" fill="currentColor"/><polygon points="25,0 45,0 44,24 22,24" fill="#fff"/>
+    <polygon points="45,0 65,0 66,24 44,24" fill="currentColor"/><polygon points="65,0 85,0 88,24 66,24" fill="#fff"/>
+    <polygon points="85,0 105,0 110,24 88,24" fill="currentColor"/>
+    <circle cx="11" cy="24" r="11" fill="currentColor"/><circle cx="33" cy="24" r="11" fill="#fff"/><circle cx="55" cy="24" r="11" fill="currentColor"/><circle cx="77" cy="24" r="11" fill="#fff"/><circle cx="99" cy="24" r="11" fill="currentColor"/>
+  </g>
+</g>
+    </defs>
+    <rect width="1200" height="340" fill="url(#cielo)"/>
+    <circle cx="470" cy="222" r="150" fill="url(#brillo)"/><circle cx="470" cy="222" r="58" fill="#ffd35c"/>
+    <g fill="#ffe7c4" opacity=".7"><circle cx="90" cy="40" r="1.6"/><circle cx="210" cy="70" r="1.3"/><circle cx="330" cy="30" r="1.6"/><circle cx="640" cy="48" r="1.4"/><circle cx="820" cy="26" r="1.7"/><circle cx="1010" cy="58" r="1.3"/><circle cx="1130" cy="30" r="1.6"/></g>
+    <path d="M0 270V214l90-56 80 52 90-70 100 76 90-40 100 58 110-70 90 60 110-52 100 62 120-48 110 48v78z" fill="#3a1c63"/>
+    <path d="M0 270V236l120-46 110 44 120-52 130 54 120-40 130 46 130-44 130 50 140-40 70 22v44z" fill="#2b1450"/>
+    <rect y="268" width="1200" height="72" fill="#1d0c3a"/>
+    <rect y="288" width="1200" height="40" fill="#120726"/>
+    <path d="M0 308h1200" stroke="#f7b733" stroke-width="3" stroke-dasharray="26 20" opacity=".8"/>
+    <use href="#puesto" x="590" y="176" color="#e23d5a"/><use href="#puesto" x="716" y="176" color="#f7b733"/>
+    <use href="#puesto" x="842" y="176" color="#1fb5c9"/><use href="#puesto" x="968" y="176" color="#2fa66b"/>
+    <use href="#puesto" x="1094" y="176" color="#a05be0"/>
+    <g transform="translate(0,238)"><g class="camion">
+      <rect x="0" y="0" width="128" height="58" rx="4" fill="#f7b733"/><rect x="0" y="40" width="128" height="6" fill="#e0991a"/>
+      <text x="64" y="30" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="19" fill="#1c1238">ABASTO</text>
+      <path d="M132 14h30l20 22v22h-50z" fill="#e23d5a"/><path d="M142 20h16l12 16h-28z" fill="#bfe9f2"/>
+      <circle cx="26" cy="62" r="12" fill="#120726"/><circle cx="26" cy="62" r="5" fill="#9a8fb8"/>
+      <circle cx="104" cy="62" r="12" fill="#120726"/><circle cx="104" cy="62" r="5" fill="#9a8fb8"/>
+      <circle cx="160" cy="62" r="12" fill="#120726"/><circle cx="160" cy="62" r="5" fill="#9a8fb8"/>
+    </g></g>
+  </svg>
+  <div class="hero-in">
+    <h1>Abasto Juliaca</h1>
+    <p class="lema">Decide cuántas toneladas llegan a cada mercado desde cada proveedor, gastando lo mínimo en transporte.</p>
+    <div class="chips"><span>Esquina noroeste</span><span>Costo mínimo</span><span>Vogel</span><span>Russell</span><span>MODI</span></div>
+  </div>
+  <svg class="toldo" viewBox="0 0 1200 34" preserveAspectRatio="none" aria-hidden="true">
+    <defs><pattern id="toldo" width="80" height="34" patternUnits="userSpaceOnUse">
+      <rect width="40" height="22" fill="#e23d5a"/><rect x="40" width="40" height="22" fill="#fff"/>
+      <circle cx="20" cy="22" r="12" fill="#e23d5a"/><circle cx="60" cy="22" r="12" fill="#fff"/></pattern></defs>
+    <rect width="1200" height="34" fill="url(#toldo)"/>
+  </svg>
+</header>
+
+<main>
+  <section class="card cfg-card" aria-labelledby="t-cfg">
+    <h2 id="t-cfg">1. Configura el problema</h2>
+    <p class="sub">Define cuántos orígenes y destinos tienes y con qué método quieres arrancar.</p>
+    <div class="cfg">
+      <div class="campo"><label for="m-out">Orígenes (de dónde llega la mercadería)</label>
+        <div class="stepper"><button type="button" id="m-menos" aria-label="Quitar un origen">−</button><output id="m-out">6</output><button type="button" id="m-mas" aria-label="Agregar un origen">+</button></div></div>
+      <div class="campo"><label for="n-out">Destinos (mercados)</label>
+        <div class="stepper"><button type="button" id="n-menos" aria-label="Quitar un destino">−</button><output id="n-out">7</output><button type="button" id="n-mas" aria-label="Agregar un destino">+</button></div></div>
+      <div class="campo"><label for="metodo">Método de solución inicial</label>
+        <select id="metodo">
+          <option>Vogel</option><option>Russell</option><option>Costo mínimo</option><option>Esquina noroeste</option>
+        </select>
+        <div class="mdesc" id="mdesc"></div></div>
+    </div>
+    <div class="fila-btn">
+      <button class="btn" id="b-ejemplo" type="button">Cargar ejemplo: mercados de Juliaca</button>
+      <button class="btn suave" id="b-limpiar" type="button">Limpiar tabla</button>
+      <button class="btn suave" id="b-csv" type="button">Importar CSV</button>
+      <button class="btn suave" id="b-plantilla" type="button">Descargar plantilla CSV</button>
+      <input type="file" id="f-csv" accept=".csv,text/csv" hidden>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="t-datos">
+    <h2 id="t-datos">2. Ingresa los datos</h2>
+    <p class="sub">Costo de transportar una tonelada (S/) en cada celda. Oferta a la derecha y demanda abajo, en toneladas por semana.</p>
+    <div class="tabla-wrap"><table class="datos" id="tabla-datos"></table></div>
+    <div class="balance" id="balance"></div>
+    <div class="errores" id="errores" role="alert"></div>
+    <div class="fila-btn">
+      <button class="btn primario" id="b-resolver" type="button">Resolver</button>
+      <span class="sp"></span>
+    </div>
+  </section>
+
+  <section id="resultados" aria-live="polite">
+    <div class="card">
+      <div class="tabs" role="tablist" id="tabs">
+        <button class="tab" role="tab" data-p="p-res" aria-selected="true">Resumen</button>
+        <button class="tab" role="tab" data-p="p-mapa" aria-selected="false">Mapa de flujos</button>
+        <button class="tab" role="tab" data-p="p-ini" aria-selected="false">Solución inicial</button>
+        <button class="tab" role="tab" data-p="p-modi" aria-selected="false">Iteraciones MODI</button>
+        <button class="tab" role="tab" data-p="p-plan" aria-selected="false">Plan óptimo</button>
+        <button class="tab" role="tab" data-p="p-cmp" aria-selected="false">Comparar métodos</button>
+        <button class="tab" role="tab" data-p="p-ver" aria-selected="false">Verificación</button>
+      </div>
+      <div class="panel ver" id="p-res"></div>
+      <div class="panel" id="p-mapa"></div>
+      <div class="panel" id="p-ini"></div>
+      <div class="panel" id="p-modi"></div>
+      <div class="panel" id="p-plan"></div>
+      <div class="panel" id="p-cmp"></div>
+      <div class="panel" id="p-ver"></div>
+    </div>
+  </section>
+</main>
+<footer>Proyecto de aplicación en optimización · Curso de Métodos de Optimización. Los datos del ejemplo son referenciales: contrástalos con datos de campo o fuentes verificables antes de usarlos como reales.</footer>
+
+<script>
+"use strict";
+const MAXN = 12;
+const DESC = {
+  "Vogel":"Calcula penalizaciones por fila y columna; suele dar una solución inicial muy cercana al óptimo.",
+  "Russell":"Compara cada costo con el mayor de su fila y columna; con frecuencia llega directo al óptimo.",
+  "Costo mínimo":"Asigna primero a las rutas más baratas de toda la tabla.",
+  "Esquina noroeste":"Asigna desde la esquina superior izquierda sin mirar costos; es el punto de partida más caro."
+};
+let S = {orig:[], dest:[], c:[], a:[], b:[]};
+let R = null, modiIdx = 0;
+const $ = s => document.querySelector(s);
+const fmt = (x, d=2) => Number(x).toLocaleString("es-PE", {maximumFractionDigits:d});
+const soles = x => "S/ " + fmt(x, 2);
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+
+/* ---------- Estado y tabla de datos ---------- */
+function vacio(m, n){
+  S.orig = Array.from({length:m}, (_, i) => "Origen " + (i+1));
+  S.dest = Array.from({length:n}, (_, j) => "Destino " + (j+1));
+  S.c = Array.from({length:m}, () => Array(n).fill(""));
+  S.a = Array(m).fill(""); S.b = Array(n).fill("");
+}
+function redimensionar(m, n){
+  m = Math.max(1, Math.min(MAXN, m)); n = Math.max(1, Math.min(MAXN, n));
+  while (S.orig.length < m){ S.orig.push("Origen " + (S.orig.length+1)); S.c.push(Array(S.dest.length).fill("")); S.a.push(""); }
+  while (S.orig.length > m){ S.orig.pop(); S.c.pop(); S.a.pop(); }
+  while (S.dest.length < n){ S.dest.push("Destino " + (S.dest.length+1)); S.c.forEach(f => f.push("")); S.b.push(""); }
+  while (S.dest.length > n){ S.dest.pop(); S.c.forEach(f => f.pop()); S.b.pop(); }
+  dibujarTabla();
+}
+function dibujarTabla(){
+  const m = S.orig.length, n = S.dest.length;
+  $("#m-out").textContent = m; $("#n-out").textContent = n;
+  let h = "<thead><tr><th class='rot'>Origen \\ Destino</th>";
+  S.dest.forEach((d, j) => h += `<th><input class="nombre" data-t="d" data-j="${j}" value="${esc(d)}" aria-label="Nombre del destino ${j+1}"></th>`);
+  h += "<th class='rot'>Oferta (t/sem)</th></tr></thead><tbody>";
+  for (let i = 0; i < m; i++){
+    h += `<tr><th><input class="nombre" data-t="o" data-i="${i}" value="${esc(S.orig[i])}" aria-label="Nombre del origen ${i+1}"></th>`;
+    for (let j = 0; j < n; j++) h += `<td><input inputmode="decimal" data-t="c" data-i="${i}" data-j="${j}" value="${esc(S.c[i][j])}" aria-label="Costo de ${esc(S.orig[i])} a ${esc(S.dest[j])}"></td>`;
+    h += `<td class="of"><input inputmode="decimal" data-t="a" data-i="${i}" value="${esc(S.a[i])}" aria-label="Oferta de ${esc(S.orig[i])}"></td></tr>`;
+  }
+  h += "<tr><th class='rot'>Demanda (t/sem)</th>";
+  for (let j = 0; j < n; j++) h += `<td class="de"><input inputmode="decimal" data-t="b" data-j="${j}" value="${esc(S.b[j])}" aria-label="Demanda de ${esc(S.dest[j])}"></td>`;
+  h += "<td class='rot' id='tot-cel'></td></tr></tbody>";
+  $("#tabla-datos").innerHTML = h;
+  actualizarBalance();
+}
+$("#tabla-datos").addEventListener("input", e => {
+  const t = e.target; if (!t.dataset.t) return;
+  const i = +t.dataset.i, j = +t.dataset.j, v = t.value;
+  switch (t.dataset.t){
+    case "o": S.orig[i] = v; break; case "d": S.dest[j] = v; break;
+    case "c": S.c[i][j] = v; break; case "a": S.a[i] = v; break; case "b": S.b[j] = v; break;
+  }
+  t.classList.remove("mal"); actualizarBalance();
+});
+function num(v){
+  if (typeof v === "number") return v;
+  const s = String(v).trim().replace(",", ".");
+  if (s === "" || !/^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)) return NaN;
+  return Number(s);
+}
+function actualizarBalance(){
+  const sa = S.a.reduce((t, v) => t + (isFinite(num(v)) ? num(v) : 0), 0);
+  const sb = S.b.reduce((t, v) => t + (isFinite(num(v)) ? num(v) : 0), 0);
+  const tc = $("#tot-cel"); if (tc) tc.textContent = fmt(sa) + " / " + fmt(sb);
+  let h = `<span class="chip neutro">Oferta total: ${fmt(sa)} t</span><span class="chip neutro">Demanda total: ${fmt(sb)} t</span>`;
+  if (sa === 0 && sb === 0) h += `<span class="chip neutro">Completa los datos para empezar</span>`;
+  else if (Math.abs(sa - sb) < 1e-9) h += `<span class="chip ok">Problema balanceado</span>`;
+  else if (sa > sb) h += `<span class="chip aviso">Sobran ${fmt(sa - sb)} t: se agregará un destino ficticio</span>`;
+  else h += `<span class="chip aviso">Faltan ${fmt(sb - sa)} t: se agregará un origen ficticio</span>`;
+  $("#balance").innerHTML = h;
+}
+
+/* ---------- Validación ---------- */
+function validar(){
+  const errs = [], malos = [];
+  document.querySelectorAll("#tabla-datos input").forEach(x => x.classList.remove("mal"));
+  const marca = (sel) => { const el = document.querySelector(sel); if (el) el.classList.add("mal"); };
+  S.orig.forEach((s, i) => { if (!s.trim()) { errs.push(`El origen ${i+1} no tiene nombre.`); marca(`[data-t=o][data-i="${i}"]`); } });
+  S.dest.forEach((s, j) => { if (!s.trim()) { errs.push(`El destino ${j+1} no tiene nombre.`); marca(`[data-t=d][data-j="${j}"]`); } });
+  const dup = (arr, tipo) => { const vistos = new Set(); arr.forEach(s => { const k = s.trim().toLowerCase(); if (k && vistos.has(k)) errs.push(`Hay dos ${tipo} llamados «${s.trim()}».`); vistos.add(k); }); };
+  dup(S.orig, "orígenes"); dup(S.dest, "destinos");
+  const revisa = (valor, sel, etiqueta) => {
+    const v = num(valor);
+    if (String(valor).trim() === ""){ errs.push(`Falta ${etiqueta}.`); marca(sel); return null; }
+    if (!isFinite(v)){ errs.push(`${etiqueta}: «${valor}» no es un número.`); marca(sel); return null; }
+    if (v < 0){ errs.push(`${etiqueta}: no puede ser negativo.`); marca(sel); return null; }
+    return v;
+  };
+  const c = S.c.map((f, i) => f.map((v, j) => revisa(v, `[data-t=c][data-i="${i}"][data-j="${j}"]`, `el costo ${S.orig[i]} → ${S.dest[j]}`)));
+  const a = S.a.map((v, i) => revisa(v, `[data-t=a][data-i="${i}"]`, `la oferta de ${S.orig[i]}`));
+  const b = S.b.map((v, j) => revisa(v, `[data-t=b][data-j="${j}"]`, `la demanda de ${S.dest[j]}`));
+  const tot = (x) => x.reduce((t, v) => t + (v || 0), 0);
+  if (!errs.length && (tot(a) === 0 || tot(b) === 0)) errs.push("La oferta total y la demanda total deben ser mayores que cero.");
+  return {errs, c, a, b};
+}
+function mostrarErrores(lista){
+  const e = $("#errores");
+  if (!lista.length){ e.classList.remove("ver"); e.innerHTML = ""; return; }
+  const max = 8, extra = lista.length - max;
+  e.innerHTML = `<b>Corrige esto antes de resolver:</b><ul>${lista.slice(0, max).map(x => `<li>${esc(x)}</li>`).join("")}${extra > 0 ? `<li>…y ${extra} más (celdas marcadas en rojo).</li>` : ""}</ul>`;
+  e.classList.add("ver");
+}
+
+/* ---------- Resolver ---------- */
+async function resolver(){
+  const v = validar(); mostrarErrores(v.errs);
+  if (v.errs.length) return;
+  const btn = $("#b-resolver"); btn.disabled = true; btn.textContent = "Resolviendo…";
+  try{
+    const resp = await fetch("/api/resolver", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({costos:v.c, oferta:v.a, demanda:v.b, metodo:$("#metodo").value})});
+    const data = await resp.json();
+    if (!resp.ok){ mostrarErrores([data.error || "No se pudo resolver el problema."]); return; }
+    R = data; R.nOrig = S.orig.map(s => s.trim()); R.nDest = S.dest.map(s => s.trim());
+    modiIdx = 0; pintarResultados();
+    $("#resultados").classList.add("ver");
+    $("#resultados").scrollIntoView({behavior:"smooth", block:"start"});
+  }catch(err){
+    mostrarErrores(["No hay conexión con el servidor local. Verifica que app.py siga en ejecución."]);
+  }finally{ btn.disabled = false; btn.textContent = "Resolver"; }
+}
+
+/* ---------- Utilidades de resultados ---------- */
+const nombreO = i => i < R.nOrig.length ? R.nOrig[i] : "Origen ficticio";
+const nombreD = j => j < R.nDest.length ? R.nDest[j] : "Destino ficticio";
+const esFicO = i => i >= R.nOrig.length, esFicD = j => j >= R.nDest.length;
+const k = (i, j) => i + "," + j;
+
+function matriz(o){
+  const m = R.costos.length, n = R.costos[0].length;
+  const base = new Set((o.basica || []).map(p => k(p[0], p[1])));
+  const cic = new Map(); (o.ciclo || []).forEach((p, idx) => cic.set(k(p[0], p[1]), idx % 2 === 0 ? "+" : "−"));
+  const ent = o.entra ? k(o.entra[0], o.entra[1]) : null, sal = o.sale ? k(o.sale[0], o.sale[1]) : null;
+  const maxq = Math.max(1, ...o.x.flat());
+  let h = "<div class='mx-wrap'><table class='mx'><thead><tr><th></th>";
+  for (let j = 0; j < n; j++) h += `<th class="${esFicD(j) ? "ficticio" : ""}">${esc(nombreD(j))}</th>`;
+  h += "<th>Oferta</th>" + (o.u ? "<th>uᵢ</th>" : "") + "</tr></thead><tbody>";
+  for (let i = 0; i < m; i++){
+    h += `<tr class="${esFicO(i) ? "ficticio" : ""}"><th class="fn">${esc(nombreO(i))}</th>`;
+    for (let j = 0; j < n; j++){
+      const key = k(i, j), q = o.x[i][j], esBase = base.has(key);
+      let cls = "cel" + (esBase ? " base" : "") + (key === ent ? " ent" : "") + (key === sal ? " sal" : "");
+      let st = "";
+      if (o.calor && q > 0) st = ` style="background:rgba(227,166,38,${(0.18 + 0.62 * q / maxq).toFixed(2)})"`;
+      let inner = `<span class="k">${fmt(R.costos[i][j])}</span>`;
+      if (cic.has(key)) inner += `<span class="sg">${cic.get(key)}</span>`;
+      if (esBase || q > 0) inner += `<span class="q ${q === 0 ? "cero" : ""}">${fmt(q)}</span>`;
+      else if (o.delta && !esBase){
+        const d = o.delta[i][j]; const c = d < -1e-9 ? "neg" : (Math.abs(d) < 1e-9 ? "cer" : "pos");
+        inner += `<span class="d ${c}">Δ ${fmt(d)}</span>`;
+      }
+      h += `<td class="${cls}"${st}>${inner}</td>`;
+    }
+    h += `<td class="tot">${fmt(R.oferta[i])}</td>` + (o.u ? `<td class="pot">${fmt(o.u[i])}</td>` : "") + "</tr>";
+  }
+  h += "<tr><th class='fn'>Demanda</th>";
+  for (let j = 0; j < n; j++) h += `<td class="tot">${fmt(R.demanda[j])}</td>`;
+  h += `<td class="tot">${fmt(R.oferta.reduce((s, v) => s + v, 0))}</td>` + (o.u ? "<td></td>" : "") + "</tr>";
+  if (o.v){
+    h += "<tr><th class='fn'>vⱼ</th>";
+    for (let j = 0; j < n; j++) h += `<td class="pot">${fmt(o.v[j])}</td>`;
+    h += "<td></td><td></td></tr>";
+  }
+  return h + "</tbody></table></div>";
+}
+
+/* ---------- Pestañas ---------- */
+function pintarResultados(){
+  pintarResumen(); pintarMapa(); pintarInicial(); pintarModi(); pintarPlan(); pintarComparacion(); pintarVerificacion();
+}
+
+const COL = ["#e23d5a","#f7b733","#1fb5c9","#7a45d1","#2fa66b","#ff7a3c","#8a8a99","#d946a8"];
+function pintarMapa(){
+  const m = R.costos.length, n = R.costos[0].length, W = 1000, filas = Math.max(m, n), H = Math.max(260, filas * 62 + 40);
+  const xL = 250, xR = 750, maxq = Math.max(1, ...R.x.flat());
+  const yL = i => m === 1 ? H / 2 : 40 + i * (H - 80) / (m - 1);
+  const yR = j => n === 1 ? H / 2 : 40 + j * (H - 80) / (n - 1);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Mapa de flujos de toneladas entre orígenes y destinos">`;
+  const rutas = [];
+  R.x.forEach((fila, i) => fila.forEach((q, j) => { if (q > 1e-9) rutas.push({i, j, q}); }));
+  rutas.sort((p, q) => q.q - p.q).forEach(r => {
+    const w = Math.max(3, r.q / maxq * 38), y1 = yL(r.i), y2 = yR(r.j), mx = (xL + xR) / 2;
+    const d = `M${xL},${y1} C${mx},${y1} ${mx},${y2} ${xR},${y2}`;
+    const col = esFicO(r.i) || esFicD(r.j) ? "#b9b3cc" : COL[r.i % COL.length];
+    svg += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w.toFixed(1)}" stroke-linecap="butt" opacity=".72"><title>${esc(nombreO(r.i))} → ${esc(nombreD(r.j))}: ${fmt(r.q)} t · ${soles(r.q * R.costos[r.i][r.j])}</title></path>`;
+    svg += `<path class="fluye" d="${d}" fill="none" stroke="#fff" stroke-width="2.2" stroke-dasharray="3 13" opacity=".8"/>`;
+  });
+  for (let i = 0; i < m; i++){
+    const fic = esFicO(i), col = fic ? "#b9b3cc" : COL[i % COL.length];
+    svg += `<circle cx="${xL}" cy="${yL(i)}" r="8" fill="${col}" stroke="#fff" stroke-width="2.5"/>
+      <text x="${xL - 18}" y="${yL(i) - 3}" text-anchor="end" font-size="15" font-weight="700" fill="#1c1238">${fic ? "◌" : "🚚"} ${esc(nombreO(i))}</text>
+      <text x="${xL - 18}" y="${yL(i) + 15}" text-anchor="end" font-size="12.5" fill="#6a6385">${fmt(R.oferta[i])} t/sem</text>`;
+  }
+  for (let j = 0; j < n; j++){
+    const fic = esFicD(j);
+    svg += `<circle cx="${xR}" cy="${yR(j)}" r="8" fill="${fic ? "#b9b3cc" : "#1c1238"}" stroke="#fff" stroke-width="2.5"/>
+      <text x="${xR + 18}" y="${yR(j) - 3}" font-size="15" font-weight="700" fill="#1c1238">${fic ? "◌" : "🏪"} ${esc(nombreD(j))}</text>
+      <text x="${xR + 18}" y="${yR(j) + 15}" font-size="12.5" fill="#6a6385">${fmt(R.demanda[j])} t/sem</text>`;
+  }
+  svg += "</svg>";
+  $("#p-mapa").innerHTML = `<div class="explica">El grosor de cada franja es proporcional a las toneladas que viajan por esa ruta. Pasa el cursor sobre una franja para ver su costo. El gris corresponde al origen o destino ficticio.</div><div class="mapa-wrap">${svg}</div>`;
+}
+function pintarResumen(){
+  const nw = R.comparacion.find(c => c.metodo === "Esquina noroeste");
+  const ahorro = nw.Z0 - R.Z, pct = nw.Z0 > 0 ? ahorro / nw.Z0 * 100 : 0;
+  const reales = R.x.map((f, i) => f.map((q, j) => ({i, j, q}))).flat().filter(r => r.q > 1e-9 && !esFicO(r.i) && !esFicD(r.j));
+  const tReal = reales.reduce((s, r) => s + r.q, 0);
+  const maxq = Math.max(1, ...reales.map(r => r.q));
+  let h = `<div class="kpis">
+    <div class="kpi principal"><div class="v">${soles(R.Z)}</div><div class="t">Costo mínimo de transporte</div></div>
+    <div class="kpi"><div class="v">${tReal > 0 ? soles(R.Z / tReal) : "—"}</div><div class="t">Costo medio por tonelada enviada</div></div>
+    <div class="kpi"><div class="v">${R.hist.length - 1}</div><div class="t">Iteraciones de MODI desde ${esc(R.metodo)}</div></div>
+    <div class="kpi"><div class="v">${fmt(pct, 1)} %</div><div class="t">Ahorro frente a esquina noroeste (${soles(ahorro)})</div></div>
+  </div>`;
+  if (R.ficticio){
+    const f = R.ficticio;
+    if (f.tipo === "origen"){
+      const faltan = R.x[f.indice].map((q, j) => ({j, q})).filter(r => r.q > 1e-9);
+      h += `<div class="aviso-caja"><b>Demanda sin cubrir: ${fmt(f.cantidad)} t.</b> Lo asignado al origen ficticio no se envía: ${faltan.map(r => `${fmt(r.q)} t en ${esc(nombreD(r.j))}`).join(", ")}.</div>`;
+    } else {
+      const sobran = R.x.map((fila, i) => ({i, q: fila[f.indice]})).filter(r => r.q > 1e-9);
+      h += `<div class="aviso-caja"><b>Oferta que no se asigna: ${fmt(f.cantidad)} t.</b> Es mercadería que conviene no comprar o no enviar: ${sobran.map(r => `${fmt(r.q)} t en ${esc(nombreO(r.i))}`).join(", ")}.</div>`;
+    }
+  }
+  h += `<h3 class="sec-t">Rutas del plan óptimo</h3><div class="rutas">`;
+  reales.sort((p, q) => q.q - p.q).forEach(r => {
+    h += `<div class="ruta"><div><i class="pt" style="background:${COL[r.i % COL.length]}"></i>${esc(nombreO(r.i))} → ${esc(nombreD(r.j))}<small>${soles(R.costos[r.i][r.j])} por tonelada</small></div>
+      <div class="barra"><i style="width:${(r.q / maxq * 100).toFixed(1)}%"></i></div>
+      <div class="num">${fmt(r.q)} t<small>${soles(r.q * R.costos[r.i][r.j])}</small></div></div>`;
+  });
+  $("#p-res").innerHTML = h + "</div>";
+}
+function pintarInicial(){
+  let h = `<p class="sub">Método elegido: <span class="etq">${esc(R.metodo)}</span> · ${esc(R.info)}</p><ol class="paso-lista">`;
+  R.pasos.forEach(p => {
+    const [i, j] = p.celda;
+    let extra = "";
+    if (p.penal_max !== undefined) extra = ` (mayor penalización: ${fmt(p.penal_max)})`;
+    if (p.delta !== undefined) extra = ` (Δ más negativo: ${fmt(p.delta)})`;
+    h += `<li>Asignar <b>${fmt(p.cantidad)} t</b> de ${esc(nombreO(i))} a ${esc(nombreD(j))}, costo ${soles(R.costos[i][j])} por t${extra}.</li>`;
+  });
+  h += `</ol><div class="leyenda"><span style="--c:#eef6f2">Celda básica</span></div>`;
+  h += matriz({x:R.x0, basica:R.hist[0].basica});
+  h += `<div class="explica">Costo de la solución inicial: <b>${soles(R.Z0)}</b>. Celdas básicas: ${R.hist[0].basica.length} (m + n − 1).</div>`;
+  $("#p-ini").innerHTML = h;
+}
+function pintarModi(){
+  const H = R.hist, total = H.length;
+  const hh = H[modiIdx];
+  let h = `<div class="nav-modi"><button class="btn" id="mp" ${modiIdx === 0 ? "disabled" : ""}>Anterior</button>
+    <input type="range" id="mr" min="0" max="${total - 1}" value="${modiIdx}" aria-label="Iteración">
+    <button class="btn" id="ms" ${modiIdx === total - 1 ? "disabled" : ""}>Siguiente</button>
+    <span class="etq">Iteración ${modiIdx} de ${total - 1}</span></div>`;
+  h += `<div class="leyenda"><span style="--c:#eef6f2">Celda básica</span><span style="--c:#fff">Δ = c − (u + v) en celdas vacías</span><span style="--c:#fde8ec">Δ negativo: conviene usar esa ruta</span></div>`;
+  let txt;
+  if (hh.entra){
+    const ent = hh.entra, sal = hh.sale;
+    txt = `Costo actual <b>${soles(hh.Z)}</b>. Entra la celda <b>${esc(nombreO(ent[0]))} → ${esc(nombreD(ent[1]))}</b> (Δ = ${fmt(hh.dmin)}). `
+        + `En el ciclo cerrado, θ = <b>${fmt(hh.theta)} t</b>; sale <b>${esc(nombreO(sal[0]))} → ${esc(nombreD(sal[1]))}</b>.`;
+  } else {
+    txt = `Costo actual <b>${soles(hh.Z)}</b>. Todos los Δ son mayores o iguales a cero: <b>la solución es óptima</b>.`;
+    if (R.alternos.length) txt += ` Hay ${R.alternos.length} celdas con Δ = 0, así que existen otros planes con el mismo costo.`;
+  }
+  h += `<div class="explica">${txt}</div>` + matriz({x:hh.x, basica:hh.basica, u:hh.u, v:hh.v, delta:hh.delta, ciclo:hh.ciclo, entra:hh.entra, sale:hh.sale});
+  $("#p-modi").innerHTML = h;
+  $("#mp").onclick = () => { modiIdx--; pintarModi(); };
+  $("#ms").onclick = () => { modiIdx++; pintarModi(); };
+  $("#mr").oninput = e => { modiIdx = +e.target.value; pintarModi(); };
+}
+function pintarPlan(){
+  const ult = R.hist[R.hist.length - 1];
+  $("#p-plan").innerHTML = `<div class="explica">Costo total mínimo: <b>${soles(R.Z)}</b>. Mientras más intenso el dorado, más toneladas viajan por esa ruta.</div>`
+    + matriz({x:R.x, basica:ult.basica, calor:true})
+    + `<div class="fila-btn"><button class="btn" id="b-exp">Descargar plan en CSV</button></div>`;
+  $("#b-exp").onclick = exportarPlan;
+}
+function pintarComparacion(){
+  const max = Math.max(...R.comparacion.map(c => c.Z0)), min = Math.min(...R.comparacion.map(c => c.Z0));
+  let h = `<p class="sub">Costo de la solución inicial de cada método y cuántas iteraciones de MODI necesita para llegar al óptimo (${soles(R.Z)}).</p><div class="cmp">`;
+  R.comparacion.forEach(c => {
+    const extra = R.Z > 0 ? (c.Z0 - R.Z) / R.Z * 100 : 0;
+    h += `<div class="cmp-fila ${c.Z0 === min ? "mejor" : ""}"><div><b>${esc(c.metodo)}</b></div>
+      <div class="barra"><i style="width:${(c.Z0 / max * 100).toFixed(1)}%"></i><span>${soles(c.Z0)}</span></div>
+      <div class="it">${c.iteraciones} iter. · +${fmt(extra, 1)} % sobre el óptimo</div></div>`;
+  });
+  $("#p-cmp").innerHTML = h + "</div>";
+}
+function pintarVerificacion(){
+  const v = R.verificacion; let h;
+  if (!v.disponible){
+    h = `<div class="verif"><div class="sello nd">?</div><div><b>No se pudo verificar.</b><br>${esc(v.motivo)}</div></div>`;
+  } else {
+    h = `<div class="verif"><div class="sello ${v.coincide ? "" : "mal"}">${v.coincide ? "✓" : "✗"}</div><div>
+      <b>${v.coincide ? "MODI coincide con el solver de programación lineal." : "Hay una diferencia entre MODI y el solver."}</b><br>
+      Costo MODI: ${soles(R.Z)}<br>Costo del solver (SciPy · HiGHS): ${soles(v.Z)}<br>Diferencia: ${fmt(v.dif, 6)}</div></div>`;
+  }
+  $("#p-ver").innerHTML = h;
+}
+function exportarPlan(){
+  const n = R.costos[0].length;
+  const filas = [["", ...Array.from({length:n}, (_, j) => nombreD(j)), "Oferta"]];
+  R.x.forEach((f, i) => filas.push([nombreO(i), ...f, R.oferta[i]]));
+  filas.push(["Demanda", ...R.demanda, ""]); filas.push(["Costo total (S/)", R.Z]);
+  descargar("plan_optimo.csv", filas.map(f => f.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\n"));
+}
+function descargar(nombre, texto){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + texto], {type:"text/csv;charset=utf-8"}));
+  a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- CSV ---------- */
+function plantilla(){
+  return ["Origen/Destino,Destino 1,Destino 2,Destino 3,Oferta","Origen 1,8,6,10,50","Origen 2,9,12,13,70","Demanda,40,50,30,"].join("\n");
+}
+function importarCSV(texto){
+  const lineas = texto.replace(/^\ufeff/, "").split(/\r?\n/).filter(l => l.trim());
+  if (lineas.length < 3) throw new Error("El CSV necesita al menos una fila de destinos, un origen y la fila de demanda.");
+  const sep = lineas[0].includes(";") ? ";" : ",";
+  const filas = lineas.map(l => l.split(sep).map(x => x.trim().replace(/^"|"$/g, "")));
+  const n = filas[0].length - 2, m = filas.length - 2;
+  if (n < 1 || m < 1) throw new Error("Formato no válido: usa la plantilla CSV.");
+  if (m > MAXN || n > MAXN) throw new Error(`Máximo ${MAXN} orígenes y ${MAXN} destinos.`);
+  if (filas.some(f => f.length !== n + 2)) throw new Error("Todas las filas deben tener la misma cantidad de columnas.");
+  S.dest = filas[0].slice(1, n + 1); S.orig = filas.slice(1, m + 1).map(f => f[0]);
+  S.c = filas.slice(1, m + 1).map(f => f.slice(1, n + 1));
+  S.a = filas.slice(1, m + 1).map(f => f[n + 1]); S.b = filas[m + 1].slice(1, n + 1);
+  dibujarTabla();
+}
+
+/* ---------- Eventos ---------- */
+$("#m-mas").onclick = () => redimensionar(S.orig.length + 1, S.dest.length);
+$("#m-menos").onclick = () => redimensionar(S.orig.length - 1, S.dest.length);
+$("#n-mas").onclick = () => redimensionar(S.orig.length, S.dest.length + 1);
+$("#n-menos").onclick = () => redimensionar(S.orig.length, S.dest.length - 1);
+$("#metodo").onchange = () => { $("#mdesc").textContent = DESC[$("#metodo").value]; };
+$("#b-limpiar").onclick = () => { vacio(S.orig.length, S.dest.length); dibujarTabla(); mostrarErrores([]); };
+$("#b-resolver").onclick = resolver;
+$("#b-plantilla").onclick = () => descargar("plantilla_transporte.csv", plantilla());
+$("#b-csv").onclick = () => $("#f-csv").click();
+$("#f-csv").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { try { importarCSV(r.result); mostrarErrores([]); } catch (err) { mostrarErrores([err.message]); } };
+  r.readAsText(f, "utf-8"); e.target.value = "";
+};
+$("#b-ejemplo").onclick = cargarEjemplo;
+$("#tabs").addEventListener("click", e => {
+  const t = e.target.closest(".tab"); if (!t) return;
+  document.querySelectorAll(".tab").forEach(x => x.setAttribute("aria-selected", x === t));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("ver", p.id === t.dataset.p));
+});
+async function cargarEjemplo(){
+  try{
+    const d = await (await fetch("/api/ejemplo")).json();
+    S.orig = d.origenes; S.dest = d.destinos; S.c = d.costos.map(f => f.slice()); S.a = d.oferta.slice(); S.b = d.demanda.slice();
+    dibujarTabla(); mostrarErrores([]);
+  }catch(err){ mostrarErrores(["No se pudo cargar el ejemplo."]); }
+}
+$("#mdesc").textContent = DESC["Vogel"];
+vacio(3, 3); dibujarTabla(); cargarEjemplo();
+</script>
+</body>
+</html>
