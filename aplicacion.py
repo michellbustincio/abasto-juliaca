@@ -125,7 +125,7 @@ def main():
             continue
     if servidor is None:
         sys.exit("No se encontró un puerto libre.")
-    url = f"http://0.0.0.0:{servidor.server_address[1]}"
+    url = f"http://127.0.0.1:{servidor.server_address[1]}"
     print(f"Abasto Juliaca activo en {url}  (Ctrl+C para cerrar)")
     if not os.environ.get("SIN_NAVEGADOR"):
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
